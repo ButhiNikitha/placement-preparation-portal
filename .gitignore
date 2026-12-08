@@ -1,0 +1,31 @@
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+target/
+target_old/
+target_old2/
+**/target/
+**/target_old/
+**/target_old2/
+*.class
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+# Old duplicate backend project
+/placement-portal/
+
+# Generated files
+**/classpath.txt

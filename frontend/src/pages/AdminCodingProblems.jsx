@@ -1,0 +1,422 @@
+import { useEffect, useState } from "react";
+
+function AdminCodingProblems() {
+  const [problems, setProblems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    difficulty: "",
+    exampleInput: "",
+    exampleOutput: "",
+  });
+
+  // Get authentication token
+  const getToken = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      alert("Please login again.");
+      window.location.href = "/login";
+      return null;
+    }
+
+    return token;
+  };
+
+  // Handle unauthorized access
+  const handleUnauthorized = () => {
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+
+    alert("Your session has expired or you are not authorized.");
+    window.location.href = "/login";
+  };
+
+  // Logout
+  const handleLogout = () => {
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+
+    window.location.href = "/login";
+  };
+
+  // Reset form
+  const resetForm = () => {
+    setFormData({
+      title: "",
+      description: "",
+      difficulty: "",
+      exampleInput: "",
+      exampleOutput: "",
+    });
+
+    setEditingId(null);
+  };
+
+  // Load coding problems
+  const loadProblems = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:8080/api/coding/problems"
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load coding problems");
+      }
+
+      const data = await response.json();
+
+      setProblems(data);
+    } catch (error) {
+      console.error("Error loading coding problems:", error);
+      alert("Cannot connect to backend!");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProblems();
+  }, []);
+
+  // Handle input changes
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  // Add or Update coding problem
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const token = getToken();
+
+    if (!token) return;
+
+    try {
+      const url = editingId
+        ? `http://localhost:8080/api/coding/problems/${editingId}`
+        : "http://localhost:8080/api/coding/problems";
+
+      const method = editingId ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to save coding problem");
+      }
+
+      alert(
+        editingId
+          ? "Coding problem updated successfully!"
+          : "Coding problem added successfully!"
+      );
+
+      resetForm();
+      await loadProblems();
+    } catch (error) {
+      console.error("Error saving coding problem:", error);
+      alert("Could not save coding problem.");
+    }
+  };
+
+  // Edit coding problem
+  const handleEdit = (problem) => {
+    setEditingId(problem.id);
+
+    setFormData({
+      title: problem.title || "",
+      description: problem.description || "",
+      difficulty: problem.difficulty || "",
+      exampleInput: problem.exampleInput || "",
+      exampleOutput: problem.exampleOutput || "",
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  // Delete coding problem
+  const handleDelete = async (id) => {
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this coding problem?"
+    );
+
+    if (!confirmDelete) return;
+
+    const token = getToken();
+
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/coding/problems/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.status === 401 || response.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to delete coding problem");
+      }
+
+      alert("Coding problem deleted successfully!");
+
+      await loadProblems();
+    } catch (error) {
+      console.error("Delete error:", error);
+      alert("Could not delete coding problem.");
+    }
+  };
+
+  return (
+    <div className="admin-page">
+
+      {/* HEADER */}
+
+      <header className="admin-header">
+
+        <div className="logo">
+          Prep<span>Portal</span>
+        </div>
+
+        <h2>Coding Problem Management</h2>
+
+        <button
+          className="logout-btn"
+          onClick={handleLogout}
+        >
+          Logout
+        </button>
+
+      </header>
+
+      <main className="admin-content">
+
+        {/* PAGE HEADING */}
+
+        <div className="admin-heading">
+
+          <h1>💻 Coding Problems</h1>
+
+          <p>
+            Add, edit, and delete coding practice problems.
+          </p>
+
+        </div>
+
+        {/* ADD / EDIT FORM */}
+
+        <div className="admin-card">
+
+          <h2>
+            {editingId
+              ? "✏️ Edit Coding Problem"
+              : "➕ Add New Coding Problem"}
+          </h2>
+
+          <form onSubmit={handleSubmit}>
+
+            <label>Problem Title</label>
+
+            <input
+              type="text"
+              name="title"
+              placeholder="Enter problem title"
+              value={formData.title}
+              onChange={handleChange}
+              required
+            />
+
+            <label>Description</label>
+
+            <textarea
+              name="description"
+              placeholder="Enter problem description"
+              value={formData.description}
+              onChange={handleChange}
+              rows="5"
+              required
+            />
+
+            <label>Difficulty</label>
+
+            <select
+              name="difficulty"
+              value={formData.difficulty}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select difficulty</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+
+            <label>Example Input</label>
+
+            <textarea
+              name="exampleInput"
+              placeholder="Enter example input"
+              value={formData.exampleInput}
+              onChange={handleChange}
+              rows="3"
+            />
+
+            <label>Example Output</label>
+
+            <textarea
+              name="exampleOutput"
+              placeholder="Enter example output"
+              value={formData.exampleOutput}
+              onChange={handleChange}
+              rows="3"
+            />
+
+            <div className="admin-form-buttons">
+
+              <button
+                type="submit"
+                className="primary-btn"
+              >
+                {editingId
+                  ? "Update Problem"
+                  : "Add Problem"}
+              </button>
+
+              {editingId && (
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={resetForm}
+                >
+                  Cancel
+                </button>
+              )}
+
+            </div>
+
+          </form>
+
+        </div>
+
+        {/* EXISTING CODING PROBLEMS */}
+
+        <div className="admin-card">
+
+          <h2>
+            📋 Existing Coding Problems ({problems.length})
+          </h2>
+
+          {loading ? (
+            <p>Loading coding problems...</p>
+          ) : problems.length === 0 ? (
+            <p>No coding problems available.</p>
+          ) : (
+
+            <div className="admin-question-list">
+
+              {problems.map((problem, index) => (
+
+                <div
+                  key={problem.id}
+                  className="admin-question-card"
+                >
+
+                  <h3>
+                    {index + 1}. {problem.title}
+                  </h3>
+
+                  <p>
+                    <strong>Description:</strong>{" "}
+                    {problem.description}
+                  </p>
+
+                  <p>
+                    <strong>Difficulty:</strong>{" "}
+                    {problem.difficulty}
+                  </p>
+
+                  <p>
+                    <strong>Example Input:</strong>{" "}
+                    {problem.exampleInput || "N/A"}
+                  </p>
+
+                  <p>
+                    <strong>Example Output:</strong>{" "}
+                    {problem.exampleOutput || "N/A"}
+                  </p>
+
+                  <div className="admin-question-buttons">
+
+                    <button
+                      className="edit-question-btn"
+                      onClick={() => handleEdit(problem)}
+                    >
+                      ✏️ Edit
+                    </button>
+
+                    <button
+                      className="delete-question-btn"
+                      onClick={() => handleDelete(problem.id)}
+                    >
+                      🗑️ Delete
+                    </button>
+
+                  </div>
+
+                </div>
+
+              ))}
+
+            </div>
+
+          )}
+
+        </div>
+
+        {/* BACK BUTTON */}
+
+        <button
+          className="primary-btn"
+          onClick={() => {
+            window.location.href = "/admin";
+          }}
+          style={{ marginTop: "20px" }}
+        >
+          ← Back to Admin Dashboard
+        </button>
+
+      </main>
+
+    </div>
+  );
+}
+
+export default AdminCodingProblems;
